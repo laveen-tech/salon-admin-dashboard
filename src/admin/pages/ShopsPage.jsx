@@ -662,6 +662,20 @@ const handleEditShop = (shop) => {
     }
   };
 
+  const handleSetShopStatus = async (statusData) => {
+    setIsSubmitting(true);
+    try {
+      await apiService.updateVendorVerification(selectedShop.user_id, statusData);
+      setIsDocumentsModalOpen(false);
+      fetchShops();
+      alert(`Shop status set to ${statusData.verification_status.replaceAll('_', ' ')}.`);
+    } catch (error) {
+      alert(`Failed to update shop status: ${error.message}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const [isServicesModalOpen, setIsServicesModalOpen] = useState(false);
 
   const handleManageServices = (shop) => {
@@ -723,7 +737,16 @@ const handleEditShop = (shop) => {
 
   // ── Derived counts ──────────────────────────────────────────────────────────
   const pendingCount  = allShops.filter(s => s.verification_status === 'pending').length;
+  const partiallyApprovedCount = allShops.filter(s => s.verification_status === 'partially_approved').length;
   const approvedCount = allShops.filter(s => s.verification_status === 'approved').length;
+  const rejectedCount = allShops.filter(s => s.verification_status === 'rejected').length;
+  const statusTabs = [
+    { label: 'All', value: '', count: allShops.length },
+    { label: 'Pending', value: 'pending', count: pendingCount },
+    { label: 'Partially Approved', value: 'partially_approved', count: partiallyApprovedCount },
+    { label: 'Approved', value: 'approved', count: approvedCount },
+    { label: 'Rejected', value: 'rejected', count: rejectedCount },
+  ];
 
   // ── Table columns ───────────────────────────────────────────────────────────
 const columns = [
@@ -759,6 +782,7 @@ const columns = [
       <span className={`px-2 py-1 rounded-full text-xs font-medium ${
         row.verification_status === 'approved' ? 'bg-green-100 text-green-800' :
         row.verification_status === 'rejected'  ? 'bg-red-100 text-red-800' :
+        row.verification_status === 'partially_approved' ? 'bg-blue-100 text-blue-800' :
         'bg-yellow-100 text-yellow-800'
       }`}>
         {row.verification_status || 'pending'}
@@ -804,7 +828,7 @@ const columns = [
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-blue-500">
           <p className="text-sm text-gray-600">Total Shops</p>
           <p className="text-2xl font-bold text-gray-900">{allShops.length}</p>
@@ -817,11 +841,25 @@ const columns = [
           <p className="text-sm text-gray-600">Approved</p>
           <p className="text-2xl font-bold text-green-600">{approvedCount}</p>
         </div>
+        <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-blue-500">
+          <p className="text-sm text-gray-600">Partially Approved</p>
+          <p className="text-2xl font-bold text-blue-600">{partiallyApprovedCount}</p>
+        </div>
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Shop verification status">
+        {statusTabs.map(tab => (
+          <button key={tab.value || 'all'} role="tab" aria-selected={statusFilter === tab.value}
+            onClick={() => setStatusFilter(tab.value)}
+            className={`shrink-0 rounded-lg border px-4 py-2 text-sm font-medium ${statusFilter === tab.value ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}>
+            {tab.label} <span className="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs">{tab.count}</span>
+          </button>
+        ))}
       </div>
 
       {/* Filters */}
       <div className="bg-white rounded-lg shadow-sm p-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="md:col-span-2 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
             <input
@@ -830,15 +868,6 @@ const columns = [
               value={search} onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">All Verifications</option>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </select>
           <input
             type="text" placeholder="Filter by city..."
             className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -902,6 +931,7 @@ const columns = [
         shop={selectedShop}
         onApprove={handleApproveShop}
         onReject={handleRejectShop}
+        onSetStatus={handleSetShopStatus}
         isSubmitting={isSubmitting}
       />
 

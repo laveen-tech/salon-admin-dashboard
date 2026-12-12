@@ -11,6 +11,7 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [comments, setComments] = useState('');
+  const [overrideStatus, setOverrideStatus] = useState(vendor.verification_status || 'pending');
 
   const handleVerification = async (status) => {
     if (status === 'rejected' && !comments.trim()) {
@@ -24,7 +25,8 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
         status,
         admin_comments: comments
       });
-      setMessage(`✅ Vendor ${status === 'approved' ? 'approved' : 'rejected'} successfully`);
+      setOverrideStatus(status);
+      setMessage(`Vendor status updated to ${status.replace(/_/g, ' ')}.`);
       onUpdate();
       setTimeout(onClose, 1500);
     } catch (error) {
@@ -38,6 +40,7 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
     const cfg = {
       approved: { color: 'bg-green-100 text-green-800', label: 'Approved', icon: CheckCircle },
       rejected:  { color: 'bg-red-100 text-red-800',    label: 'Rejected',  icon: XCircle },
+      partially_approved: { color: 'bg-blue-100 text-blue-800', label: 'Partially Approved', icon: Clock },
       pending:   { color: 'bg-yellow-100 text-yellow-800', label: 'Pending', icon: Clock }
     };
     const { color, label, icon: Icon } = cfg[status] || cfg.pending;
@@ -176,17 +179,32 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
         <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
           <button
             onClick={() => handleVerification('approved')}
-            disabled={isSubmitting || verificationStatus === 'approved'}
+            disabled={isSubmitting}
             className="w-full sm:flex-1 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition font-medium text-sm"
           >
             {isSubmitting ? 'Processing...' : '✓ Approve Vendor'}
           </button>
           <button
             onClick={() => handleVerification('rejected')}
-            disabled={isSubmitting || !comments.trim() || verificationStatus === 'rejected'}
+            disabled={isSubmitting || !comments.trim()}
             className="w-full sm:flex-1 px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition font-medium text-sm"
           >
             {isSubmitting ? 'Processing...' : '✗ Reject Vendor'}
+          </button>
+        </div>
+        <div className="mt-4 border-t pt-4 flex flex-col sm:flex-row sm:items-center gap-2">
+          <label htmlFor="vendor-status-override" className="text-sm font-medium text-gray-700">Set overall status</label>
+          <select id="vendor-status-override" value={overrideStatus}
+            onChange={(event) => setOverrideStatus(event.target.value)}
+            className="px-3 py-2 border rounded-lg text-sm" disabled={isSubmitting}>
+            <option value="pending">Pending</option>
+            <option value="partially_approved">Partially Approved</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <button onClick={() => handleVerification(overrideStatus)} disabled={isSubmitting || (overrideStatus === 'rejected' && !comments.trim())}
+            className="px-4 py-2 bg-blue-700 text-white rounded-lg hover:bg-blue-800 text-sm disabled:opacity-50">
+            Save status
           </button>
         </div>
       </div>
@@ -293,6 +311,7 @@ const fetchVendors = useCallback(async () => {
           <span className={`px-2 py-1 rounded-full text-xs font-medium ${
             vs === 'approved' ? 'bg-green-100 text-green-800' :
             vs === 'rejected' ? 'bg-red-100 text-red-800' :
+            vs === 'partially_approved' ? 'bg-blue-100 text-blue-800' :
             'bg-yellow-100 text-yellow-800'
           }`}>
             {vs}
@@ -311,7 +330,16 @@ const fetchVendors = useCallback(async () => {
   ];
 
   const pendingCount  = allVendors.filter(v => v.verification_status === 'pending').length;
+  const partiallyApprovedCount = allVendors.filter(v => v.verification_status === 'partially_approved').length;
   const approvedCount = allVendors.filter(v => v.verification_status === 'approved').length;
+  const rejectedCount = allVendors.filter(v => v.verification_status === 'rejected').length;
+  const statusTabs = [
+    { label: 'All', value: '', count: allVendors.length },
+    { label: 'Pending', value: 'pending', count: pendingCount },
+    { label: 'Partially Approved', value: 'partially_approved', count: partiallyApprovedCount },
+    { label: 'Approved', value: 'approved', count: approvedCount },
+    { label: 'Rejected', value: 'rejected', count: rejectedCount },
+  ];
 
   return (
     <div className="p-6 space-y-6">
@@ -325,7 +353,7 @@ const fetchVendors = useCallback(async () => {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-purple-500">
           <p className="text-sm text-gray-600">Total Vendors</p>
           <p className="text-2xl font-bold text-gray-900">{allVendors.length}</p>
@@ -338,10 +366,24 @@ const fetchVendors = useCallback(async () => {
           <p className="text-sm text-gray-600">Approved</p>
           <p className="text-2xl font-bold text-green-600">{approvedCount}</p>
         </div>
+        <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-blue-500">
+          <p className="text-sm text-gray-600">Partially Approved</p>
+          <p className="text-2xl font-bold text-blue-600">{partiallyApprovedCount}</p>
+        </div>
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Vendor verification status">
+        {statusTabs.map(tab => (
+          <button key={tab.value || 'all'} role="tab" aria-selected={statusFilter === tab.value}
+            onClick={() => setStatusFilter(tab.value)}
+            className={`shrink-0 rounded-lg border px-4 py-2 text-sm font-medium ${statusFilter === tab.value ? 'border-purple-600 bg-purple-50 text-purple-800' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}>
+            {tab.label} <span className="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs">{tab.count}</span>
+          </button>
+        ))}
       </div>
 
       <div className="bg-white rounded-lg shadow-sm p-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="md:col-span-2 relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
             <input
@@ -352,16 +394,6 @@ const fetchVendors = useCallback(async () => {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">All Verifications</option>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </select>
           <input
             type="text"
             placeholder="Filter by city..."

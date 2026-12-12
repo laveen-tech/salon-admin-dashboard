@@ -3,6 +3,7 @@ import {
   X, FileText, Download, CheckCircle, XCircle, Eye,
   Image as ImageIcon, FileIcon, Clock, AlertCircle
 } from 'lucide-react';
+import apiService from '../../services/api.service';
 
 const ShopDocumentsModal = ({
                               isOpen,
@@ -17,6 +18,7 @@ const ShopDocumentsModal = ({
   const [previewUrl, setPreviewUrl] = useState('');
   const [adminComments, setAdminComments] = useState('');
   const [documentComments, setDocumentComments] = useState({});
+  const [processingDocId, setProcessingDocId] = useState(null);
 
   useEffect(() => {
     if (shop && shop.documents) {
@@ -71,10 +73,24 @@ const ShopDocumentsModal = ({
     setPreviewUrl(doc.document_url);
   };
 
-  const handleDocumentAction = (docId, action) => {
+  const handleDocumentAction = async (docId, action) => {
     const comment = documentComments[docId] || '';
-    // This would call API to update individual document status
-    console.log(`Document ${docId} ${action}:`, comment);
+    if (action === 'rejected' && !comment.trim()) {
+      alert('Please add a reason before rejecting this item.');
+      return;
+    }
+    setProcessingDocId(docId);
+    try {
+      await apiService.updateDocumentVerification(docId, { status: action, admin_comments: comment });
+      setDocuments(prev => prev.map(doc => doc.document_id === docId
+        ? { ...doc, verification_status: action, admin_comments: comment }
+        : doc));
+      setDocumentComments(prev => ({ ...prev, [docId]: '' }));
+    } catch (error) {
+      alert(`Failed to update item review: ${error.message}`);
+    } finally {
+      setProcessingDocId(null);
+    }
   };
 
   const handleApproveShop = () => {
@@ -225,7 +241,6 @@ const ShopDocumentsModal = ({
                         </div>
 
                         {/* Individual Document Comments */}
-                        {doc.verification_status === 'pending' && (
                             <div className="mt-2">
                         <textarea
                             placeholder="Add comments for this document..."
@@ -239,14 +254,16 @@ const ShopDocumentsModal = ({
                         />
                               <div className="flex space-x-1 mt-1">
                                 <button
-                                    onClick={() => handleDocumentAction(doc.document_id, 'approve')}
+                                    onClick={() => handleDocumentAction(doc.document_id, 'approved')}
+                                    disabled={processingDocId === doc.document_id}
                                     className="flex-1 px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 transition"
                                 >
                                   <CheckCircle className="w-3 h-3 inline mr-1" />
                                   Approve
                                 </button>
                                 <button
-                                    onClick={() => handleDocumentAction(doc.document_id, 'reject')}
+                                    onClick={() => handleDocumentAction(doc.document_id, 'rejected')}
+                                    disabled={processingDocId === doc.document_id}
                                     className="flex-1 px-2 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 transition"
                                 >
                                   <XCircle className="w-3 h-3 inline mr-1" />
@@ -254,7 +271,6 @@ const ShopDocumentsModal = ({
                                 </button>
                               </div>
                             </div>
-                        )}
                       </div>
                     </div>
                 );

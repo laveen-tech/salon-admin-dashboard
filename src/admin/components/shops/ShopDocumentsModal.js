@@ -19,6 +19,7 @@ const ShopDocumentsModal = ({
                               shop,
                               onApprove,
                               onReject,
+                              onSetStatus,
                               isSubmitting
                             }) => {
   const [documents, setDocuments] = useState([]);
@@ -28,6 +29,7 @@ const ShopDocumentsModal = ({
   const [documentComments, setDocumentComments] = useState({});
   // Track which document is currently being approved/rejected
   const [processingDocId, setProcessingDocId] = useState(null);
+  const [shopStatusOverride, setShopStatusOverride] = useState('pending');
 
   useEffect(() => {
     if (shop?.documents) {
@@ -39,6 +41,7 @@ const ShopDocumentsModal = ({
     setDocumentComments({});
     setSelectedDocument(null);
     setProcessingDocId(null);
+    setShopStatusOverride(shop?.verification_status || 'pending');
   }, [shop]);
 
   if (!isOpen || !shop) return null;
@@ -64,6 +67,7 @@ const ShopDocumentsModal = ({
     const config = {
       approved: { color: 'bg-green-100 text-green-800 border-green-300', icon: CheckCircle, label: 'Approved' },
       rejected: { color: 'bg-red-100 text-red-800 border-red-300', icon: XCircle, label: 'Rejected' },
+      partially_approved: { color: 'bg-blue-100 text-blue-800 border-blue-300', icon: Clock, label: 'Partially Approved' },
       pending:  { color: 'bg-yellow-100 text-yellow-800 border-yellow-300', icon: Clock, label: 'Pending Review' }
     };
     const { color, icon: Icon, label } = config[status] || config.pending;
@@ -116,10 +120,6 @@ const ShopDocumentsModal = ({
   };
 
   const handleApproveShop = () => {
-    if (!adminComments.trim()) {
-      alert('Please add overall comments before approving.');
-      return;
-    }
     onApprove({ verification_status: 'approved', admin_comments: adminComments });
   };
 
@@ -131,15 +131,17 @@ const ShopDocumentsModal = ({
     onReject({ verification_status: 'rejected', admin_comments: adminComments });
   };
 
+  const handleSetShopStatus = () => {
+    if (shopStatusOverride === 'rejected' && !adminComments.trim()) {
+      alert('Please provide a reason for final shop rejection.');
+      return;
+    }
+    onSetStatus({ verification_status: shopStatusOverride, admin_comments: adminComments });
+  };
+
   const pendingCount   = documents.filter(d => d.verification_status === 'pending').length;
   const approvedCount  = documents.filter(d => d.verification_status === 'approved').length;
   const rejectedCount  = documents.filter(d => d.verification_status === 'rejected').length;
-  // BUG 31: All docs must be approved before Final Approve is enabled
-  // If no docs uploaded, still allow final approval
-  const allDocumentsApproved = documents.length === 0 || documents.every(
-    doc => doc.verification_status === 'approved' || doc.approval_status === 'APPROVED'
-  );
-
   return (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
         <div className="bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
@@ -148,7 +150,7 @@ const ShopDocumentsModal = ({
           <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6 flex-shrink-0">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold">Document Review</h2>
+                <h2 className="text-2xl font-bold">Shop Media & Document Review</h2>
                 <p className="text-blue-100 mt-1">{shop.shop_name}</p>
               </div>
               <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition">
@@ -177,7 +179,7 @@ const ShopDocumentsModal = ({
             {documents.length === 0 && (
                 <div className="text-center py-12">
                   <AlertCircle className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-                  <p className="text-gray-600 font-medium">No documents uploaded yet</p>
+                  <p className="text-gray-600 font-medium">No media or documents uploaded yet</p>
                   <p className="text-sm text-gray-500 mt-2">Ask the vendor to upload required documents</p>
                 </div>
             )}
@@ -281,7 +283,7 @@ const ShopDocumentsModal = ({
                         <div className="flex space-x-1 mt-1">
                           <button
                               onClick={() => handleDocumentAction(doc.document_id, 'approved')}
-                              disabled={isProcessing || doc.verification_status === 'approved'}
+                              disabled={isProcessing}
                               className="flex-1 px-2 py-1.5 text-xs bg-green-600 text-white rounded hover:bg-green-700 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
                           >
                             {isProcessing ? (
@@ -292,7 +294,7 @@ const ShopDocumentsModal = ({
                           </button>
                           <button
                               onClick={() => handleDocumentAction(doc.document_id, 'rejected')}
-                              disabled={isProcessing || doc.verification_status === 'rejected'}
+                              disabled={isProcessing}
                               className="flex-1 px-2 py-1.5 text-xs bg-red-600 text-white rounded hover:bg-red-700 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
                           >
                             {isProcessing ? (
@@ -310,45 +312,37 @@ const ShopDocumentsModal = ({
             </div>
 
             {/* Overall Comments */}
-            {documents.length > 0 && (
                 <div className="bg-gray-50 rounded-lg p-4">
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Overall Shop Review Comments <span className="text-red-500">*</span>
+                    Overall Shop Review Comments
                   </label>
                   <textarea
                       value={adminComments}
                       onChange={(e) => setAdminComments(e.target.value)}
                       className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
                       rows="4"
-                      placeholder="Provide overall comments about the shop verification (visible to vendor)..."
+                      placeholder="Optional for status updates; required for final rejection. Visible to the vendor."
                   />
                 </div>
-            )}
           </div>
 
           {/* Footer */}
-          {documents.length > 0 && (
               <div className="border-t bg-gray-50 p-6 flex-shrink-0">
                 <div className="flex justify-between items-center">
                   <div>
                     {pendingCount > 0 && (
                         <p className="text-sm text-amber-600">
-                          ⚠️ {pendingCount} document(s) still pending review
+                          ⚠️ {pendingCount} item(s) still pending review
                         </p>
                     )}
                     {pendingCount === 0 && rejectedCount === 0 && documents.length > 0 && (
                         <p className="text-sm text-green-600">
-                          ✅ All documents approved — ready for final approval
-                        </p>
-                    )}
-                    {!allDocumentsApproved && pendingCount === 0 && rejectedCount > 0 && (
-                        <p className="text-sm text-red-600">
-                          ❌ Rejected documents must be resolved before final approval
+                          ✅ All items approved — ready for shop approval
                         </p>
                     )}
                     {rejectedCount > 0 && pendingCount === 0 && (
                         <p className="text-sm text-red-600">
-                          ❌ {rejectedCount} document(s) rejected
+                          ❌ {rejectedCount} item(s) rejected
                         </p>
                     )}
                   </div>
@@ -374,9 +368,8 @@ const ShopDocumentsModal = ({
                     {/* BUG 31: Final Approve disabled until all documents are approved */}
                     <button
                         onClick={handleApproveShop}
-                        disabled={isSubmitting || !allDocumentsApproved}
-                        title={!allDocumentsApproved ? 'All documents must be approved before approving the shop' : ''}
-                        className={`px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center ${(!allDocumentsApproved || isSubmitting) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        disabled={isSubmitting}
+                        className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center disabled:opacity-50"
                     >
                       {isSubmitting ? (
                           <><Loader className="w-4 h-4 animate-spin mr-2" />Approving...</>
@@ -386,8 +379,26 @@ const ShopDocumentsModal = ({
                     </button>
                   </div>
                 </div>
+                <div className="mt-4 flex items-center justify-end gap-2 border-t pt-4">
+                  <label htmlFor="shop-status-override" className="text-sm font-medium text-gray-700">Set overall status</label>
+                  <select
+                    id="shop-status-override"
+                    value={shopStatusOverride}
+                    onChange={(event) => setShopStatusOverride(event.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                    disabled={isSubmitting}
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="partially_approved">Partially Approved</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                  <button onClick={handleSetShopStatus} disabled={isSubmitting}
+                    className="px-4 py-2 bg-blue-700 text-white rounded-lg hover:bg-blue-800 text-sm disabled:opacity-50">
+                    Save status
+                  </button>
+                </div>
               </div>
-          )}
 
           {/* Lightbox Preview */}
           {selectedDocument && previewUrl && (
