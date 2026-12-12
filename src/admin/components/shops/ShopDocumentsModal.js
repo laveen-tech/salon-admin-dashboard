@@ -19,7 +19,6 @@ const ShopDocumentsModal = ({
                               shop,
                               onApprove,
                               onReject,
-                              onSetStatus,
                               isSubmitting
                             }) => {
   const [documents, setDocuments] = useState([]);
@@ -29,11 +28,10 @@ const ShopDocumentsModal = ({
   const [documentComments, setDocumentComments] = useState({});
   // Track which document is currently being approved/rejected
   const [processingDocId, setProcessingDocId] = useState(null);
-  const [shopStatusOverride, setShopStatusOverride] = useState('pending');
 
   useEffect(() => {
     if (shop?.documents) {
-      setDocuments(shop.documents);
+      setDocuments(shop.documents.filter(doc => doc.status === 'active' && !doc.deleted_at));
     } else {
       setDocuments([]);
     }
@@ -41,7 +39,6 @@ const ShopDocumentsModal = ({
     setDocumentComments({});
     setSelectedDocument(null);
     setProcessingDocId(null);
-    setShopStatusOverride(shop?.verification_status || 'pending');
   }, [shop]);
 
   if (!isOpen || !shop) return null;
@@ -120,6 +117,10 @@ const ShopDocumentsModal = ({
   };
 
   const handleApproveShop = () => {
+    if (rejectedCount > 0) {
+      alert('Resolve all rejected documents and images before approving this shop.');
+      return;
+    }
     onApprove({ verification_status: 'approved', admin_comments: adminComments });
   };
 
@@ -129,14 +130,6 @@ const ShopDocumentsModal = ({
       return;
     }
     onReject({ verification_status: 'rejected', admin_comments: adminComments });
-  };
-
-  const handleSetShopStatus = () => {
-    if (shopStatusOverride === 'rejected' && !adminComments.trim()) {
-      alert('Please provide a reason for final shop rejection.');
-      return;
-    }
-    onSetStatus({ verification_status: shopStatusOverride, admin_comments: adminComments });
   };
 
   const pendingCount   = documents.filter(d => d.verification_status === 'pending').length;
@@ -330,6 +323,16 @@ const ShopDocumentsModal = ({
               <div className="border-t bg-gray-50 p-6 flex-shrink-0">
                 <div className="flex justify-between items-center">
                   <div>
+                    {rejectedCount > 0 && (
+                        <p className="text-sm text-red-600 mb-1">
+                          {rejectedCount} rejected item(s) must be resolved before approval
+                        </p>
+                    )}
+                    {pendingCount > 0 && rejectedCount === 0 && (
+                        <p className="text-sm text-amber-700 mb-1">
+                          Approving with pending items will set the shop to Partially Approved. Pending items stay hidden from customers.
+                        </p>
+                    )}
                     {pendingCount > 0 && (
                         <p className="text-sm text-amber-600">
                           ⚠️ {pendingCount} item(s) still pending review
@@ -368,7 +371,7 @@ const ShopDocumentsModal = ({
                     {/* BUG 31: Final Approve disabled until all documents are approved */}
                     <button
                         onClick={handleApproveShop}
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || rejectedCount > 0}
                         className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center disabled:opacity-50"
                     >
                       {isSubmitting ? (
@@ -378,25 +381,6 @@ const ShopDocumentsModal = ({
                       )}
                     </button>
                   </div>
-                </div>
-                <div className="mt-4 flex items-center justify-end gap-2 border-t pt-4">
-                  <label htmlFor="shop-status-override" className="text-sm font-medium text-gray-700">Set overall status</label>
-                  <select
-                    id="shop-status-override"
-                    value={shopStatusOverride}
-                    onChange={(event) => setShopStatusOverride(event.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                    disabled={isSubmitting}
-                  >
-                    <option value="pending">Pending</option>
-                    <option value="partially_approved">Partially Approved</option>
-                    <option value="approved">Approved</option>
-                    <option value="rejected">Rejected</option>
-                  </select>
-                  <button onClick={handleSetShopStatus} disabled={isSubmitting}
-                    className="px-4 py-2 bg-blue-700 text-white rounded-lg hover:bg-blue-800 text-sm disabled:opacity-50">
-                    Save status
-                  </button>
                 </div>
               </div>
 

@@ -631,13 +631,16 @@ const handleEditShop = (shop) => {
   const handleApproveShop = async (approvalData) => {
     setIsSubmitting(true);
     try {
-      await apiService.updateVendorVerification(selectedShop.user_id, {
+      const response = await apiService.updateVendorVerification(selectedShop.user_id, {
         verification_status: 'approved',
         admin_comments: approvalData.admin_comments
       });
       setIsDocumentsModalOpen(false);
       fetchShops();
-      alert('Shop approved successfully!');
+      const savedStatus = response?.data?.verification_status;
+      alert(savedStatus === 'partially_approved'
+        ? 'Shop marked Partially Approved. Pending items remain hidden from customers.'
+        : 'Shop approved successfully!');
     } catch (error) {
       alert(`Failed to approve shop: ${error.message}`);
     } finally {
@@ -657,20 +660,6 @@ const handleEditShop = (shop) => {
       alert('Shop rejected.');
     } catch (error) {
       alert(`Failed to reject shop: ${error.message}`);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleSetShopStatus = async (statusData) => {
-    setIsSubmitting(true);
-    try {
-      await apiService.updateVendorVerification(selectedShop.user_id, statusData);
-      setIsDocumentsModalOpen(false);
-      fetchShops();
-      alert(`Shop status set to ${statusData.verification_status.replaceAll('_', ' ')}.`);
-    } catch (error) {
-      alert(`Failed to update shop status: ${error.message}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -931,7 +920,6 @@ const columns = [
         shop={selectedShop}
         onApprove={handleApproveShop}
         onReject={handleRejectShop}
-        onSetStatus={handleSetShopStatus}
         isSubmitting={isSubmitting}
       />
 
