@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Clock, CheckCircle, XCircle, Store, MapPin, Phone, Mail } from 'lucide-react';
 import Modal from '../components/common/Modal';
 import apiService from '../services/api.service';
+import { formatISTDate } from '../services/istDateTime';
 
 const PendingApprovalsPage = () => {
   const [pendingVendors, setPendingVendors] = useState([]);
@@ -148,10 +149,8 @@ const fetchPendingVendors = async () => {
                           </p>
                         )}
                         <p className="text-xs text-gray-500 mt-2">
-                          Registered: {new Date(vendor.created_at).toLocaleDateString('en-US', {
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric'
+                          Registered: {formatISTDate(vendor.created_at, {
+                            year: 'numeric', month: 'long', day: 'numeric'
                           })}
                         </p>
                       </div>

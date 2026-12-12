@@ -6,6 +6,7 @@ import {
 import Table from '../components/common/Table';
 import Modal from '../components/common/Modal';
 import apiService from '../services/api.service';
+import { formatISTDate } from '../services/istDateTime';
 
 
 // Utility hook for debouncing
@@ -521,7 +522,7 @@ const ServiceDetailsModal = ({ service, onClose, onEdit }) => {
           <div>
             <p className="text-gray-600">Created</p>
             <p className="font-medium">
-              {new Date(service.created_at).toLocaleDateString()}
+              {formatISTDate(service.created_at)}
             </p>
           </div>
         </div>

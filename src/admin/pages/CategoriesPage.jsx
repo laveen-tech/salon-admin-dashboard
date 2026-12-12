@@ -6,6 +6,7 @@ import {
 import Table from '../components/common/Table';
 import Modal from '../components/common/Modal';
 import apiService from '../services/api.service';
+import { formatISTDate } from '../services/istDateTime';
 
 // Utility hook for debouncing
 const useDebounce = (value, delay) => {
@@ -499,7 +500,7 @@ const CategoryDetailsModal = ({ category, onClose, onEdit }) => {
       {/* Metadata */}
       <div className="p-4 bg-gray-50 rounded-lg text-sm">
         <p className="text-gray-600">Created</p>
-        <p className="font-medium">{new Date(category.created_at).toLocaleDateString('en-IN')}</p>
+        <p className="font-medium">{formatISTDate(category.created_at)}</p>
       </div>
 
       {/* Actions */}

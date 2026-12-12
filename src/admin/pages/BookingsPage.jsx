@@ -7,6 +7,7 @@ import {
 import Table from '../components/common/Table';
 import Modal from '../components/common/Modal';
 import apiService from '../services/api.service';
+import { formatISTDate, formatISTDateTime, getTodayISTDateString } from '../services/istDateTime';
 
 // Utility hook for debouncing
 const useDebounce = (value, delay) => {
@@ -280,10 +281,7 @@ const CreateBookingForm = ({ onSubmit, onCancel, isSubmitting }) => {
     if (!formData.booking_date) {
       newErrors.booking_date = 'Booking date is required';
     } else {
-      const selectedDate = new Date(formData.booking_date);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (selectedDate < today) {
+      if (formData.booking_date < getTodayISTDateString()) {
         newErrors.booking_date = 'Booking date cannot be in the past';
       }
     }
@@ -399,7 +397,7 @@ const CreateBookingForm = ({ onSubmit, onCancel, isSubmitting }) => {
             name="booking_date"
             value={formData.booking_date}
             onChange={handleChange}
-            min={new Date().toISOString().split('T')[0]}
+            min={getTodayISTDateString()}
             className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
               errors.booking_date ? 'border-red-500' : 'border-gray-300'
             }`}
@@ -617,7 +615,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onCancel }) => 
           <div>
             <h4 className="text-xl font-bold text-gray-900">Booking #{booking.booking_id}</h4>
             <p className="text-sm text-gray-600 mt-1">
-              Created: {new Date(booking.created_at).toLocaleString()}
+              Created: {formatISTDateTime(booking.created_at)}
             </p>
           </div>
           <div className="flex flex-col items-end space-y-2">
@@ -656,7 +654,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onCancel }) => 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <span className="text-gray-600">Date:</span>
-            <span className="ml-2 font-medium">{new Date(booking.booking_date).toLocaleDateString()}</span>
+            <span className="ml-2 font-medium">{formatISTDate(booking.booking_date)}</span>
           </div>
           <div>
             <span className="text-gray-600">Payment Method:</span>
@@ -916,7 +914,7 @@ const BookingsPage = () => {
     {
       header: 'Date',
       render: (row) => (
-        <span className="text-sm">{new Date(row.booking_date).toLocaleDateString()}</span>
+        <span className="text-sm">{formatISTDate(row.booking_date)}</span>
       )
     },
     {

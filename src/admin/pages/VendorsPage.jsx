@@ -6,6 +6,7 @@ import {
 import Table from '../components/common/Table';
 import Modal from '../components/common/Modal';
 import apiService from '../services/api.service';
+import { formatISTDate } from '../services/istDateTime';
 
 const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -122,14 +123,14 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
         <div>
           <p className="text-xs sm:text-sm text-gray-600 mb-1">Created On</p>
           <p className="text-xs sm:text-sm font-medium">
-            {new Date(vendor.created_at).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
+            {formatISTDate(vendor.created_at, { year: 'numeric', month: 'short', day: 'numeric' })}
           </p>
         </div>
         {vendor.verified_at && (
           <div>
             <p className="text-xs sm:text-sm text-gray-600 mb-1">Verified On</p>
             <p className="text-xs sm:text-sm font-medium">
-              {new Date(vendor.verified_at).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
+              {formatISTDate(vendor.verified_at, { year: 'numeric', month: 'short', day: 'numeric' })}
             </p>
           </div>
         )}

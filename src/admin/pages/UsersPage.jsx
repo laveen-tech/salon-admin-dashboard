@@ -7,6 +7,7 @@ import {
 import Table from '../components/common/Table';
 import Modal from '../components/common/Modal';
 import apiService from '../services/api.service';
+import { formatISTDate, formatISTDateTime } from '../services/istDateTime';
 
 // User Details Modal Component
 const UserDetailsModal = ({ user, onClose, onStatusChange }) => {
@@ -98,12 +99,12 @@ const UserDetailsModal = ({ user, onClose, onStatusChange }) => {
         <div>
           <p className="text-sm text-gray-600 mb-1">Created On</p>
           <p className="text-sm font-medium">
-            {new Date(user.created_at).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })}
+            {formatISTDate(user.created_at, { year: 'numeric', month: 'long', day: 'numeric' })}
           </p>
         </div>
         <div>
           <p className="text-sm text-gray-600 mb-1">Last Login</p>
-          <p className="text-sm font-medium">{user.last_login_at ? new Date(user.last_login_at).toLocaleString() : 'Never'}</p>
+          <p className="text-sm font-medium">{user.last_login_at ? formatISTDateTime(user.last_login_at) : 'Never'}</p>
         </div>
       </div>
 

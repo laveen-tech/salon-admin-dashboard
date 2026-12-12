@@ -9,6 +9,7 @@ import Modal from '../components/common/Modal';
 import ShopDocumentsModal from '../components/shops/ShopDocumentsModal';
 import ShopImagesManager from '../components/shops/ShopImagesManager';
 import apiService from '../services/api.service';
+import { formatISTDate } from '../services/istDateTime';
 
 const VendorServicesModal = ({ shop, onClose }) => {
   const [allServices, setAllServices]       = useState([]);
@@ -457,8 +458,8 @@ const ShopDetailsModal = ({ shop, onClose, onEdit }) => {
       )}
 
       <div className="p-4 bg-gray-50 rounded-lg text-sm flex items-center justify-between">
-        <div><p className="text-gray-600">Created</p><p className="font-medium">{shop.created_at ? new Date(shop.created_at).toLocaleDateString('en-IN') : '—'}</p></div>
-        {shop.verified_at && <div><p className="text-gray-600">Verified</p><p className="font-medium">{new Date(shop.verified_at).toLocaleDateString('en-IN')}</p></div>}
+        <div><p className="text-gray-600">Created</p><p className="font-medium">{formatISTDate(shop.created_at)}</p></div>
+        {shop.verified_at && <div><p className="text-gray-600">Verified</p><p className="font-medium">{formatISTDate(shop.verified_at)}</p></div>}
       </div>
 
       <div className="flex justify-end space-x-3 pt-4 border-t">

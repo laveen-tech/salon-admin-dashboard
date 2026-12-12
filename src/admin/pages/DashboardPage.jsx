@@ -6,6 +6,7 @@ import {
   ArrowRight, RefreshCw, FileText, Bell, Building2, Scissors
 } from 'lucide-react';
 import apiService from '../services/api.service';
+import { formatISTDate } from '../services/istDateTime';
 
 // ─── Reusable Stat Card ───────────────────────────────────────────────────────
 const StatCard = ({ icon: Icon, title, value, sub, color, onClick }) => (
@@ -177,7 +178,7 @@ const DashboardPage = () => {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Dashboard</h1>
           <p className="text-gray-400 text-sm mt-0.5">
-            {new Date().toLocaleDateString('en-IN', {
+            {formatISTDate(new Date(), {
               weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
             })}
           </p>
@@ -234,7 +235,7 @@ const DashboardPage = () => {
           <Calendar className="w-5 h-5 opacity-80" />
           <h2 className="font-bold text-lg">Today's Snapshot</h2>
           <span className="ml-auto text-xs bg-white bg-opacity-20 px-2 py-0.5 rounded-full">
-            {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+            {formatISTDate(new Date(), { day: 'numeric', month: 'short' })}
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -411,7 +412,7 @@ const DashboardPage = () => {
                     <p className="text-xs text-gray-400 capitalize">{user.user_type}</p>
                   </div>
                   <p className="text-xs text-gray-400 flex-shrink-0">
-                    {new Date(user.created_at).toLocaleDateString('en-IN', { 
+                    {formatISTDate(user.created_at, { 
                       day: 'numeric', 
                       month: 'short' 
                     })}
@@ -520,7 +521,7 @@ const DashboardPage = () => {
                       {booking.shop_name || booking.vendor_name || 'N/A'}
                     </td>
                     <td className="py-3 text-sm text-gray-600">
-                      {new Date(booking.booking_date).toLocaleDateString('en-IN')}
+                      {formatISTDate(booking.booking_date)}
                     </td>
                     <td className="py-3 text-sm font-medium text-gray-900">
                       ₹{Number(booking.total_amount).toLocaleString('en-IN')}
