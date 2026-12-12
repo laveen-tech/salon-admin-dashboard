@@ -11,22 +11,25 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [comments, setComments] = useState('');
-  const [overrideStatus, setOverrideStatus] = useState(vendor.verification_status || 'pending');
 
   const handleVerification = async (status) => {
     if (status === 'rejected' && !comments.trim()) {
       setMessage('❌ Please provide rejection comments');
       return;
     }
+    if (status === 'approved' && rejectedItemCount > 0) {
+      setMessage('Resolve all rejected documents and images before approving this shop.');
+      return;
+    }
     setIsSubmitting(true);
     setMessage('');
     try {
-      await apiService.put(`/admin/vendors/${vendor.user_id}/verification`, {
+      const response = await apiService.put(`/admin/vendors/${vendor.user_id}/verification`, {
         status,
         admin_comments: comments
       });
-      setOverrideStatus(status);
-      setMessage(`Vendor status updated to ${status.replace(/_/g, ' ')}.`);
+      const savedStatus = response?.data?.verification_status || status;
+      setMessage(`Vendor status updated to ${savedStatus.replace(/_/g, ' ')}.`);
       onUpdate();
       setTimeout(onClose, 1500);
     } catch (error) {
@@ -53,6 +56,9 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
 
   // Use verification_status field (not status)
   const verificationStatus = vendor.verification_status || 'pending';
+  const reviewItems = (vendor.documents || []).filter(item => item.status === 'active' && !item.deleted_at);
+  const pendingItemCount = reviewItems.filter(item => item.verification_status === 'pending').length;
+  const rejectedItemCount = reviewItems.filter(item => item.verification_status === 'rejected').length;
 
   return (
     <div className="space-y-4 sm:space-y-6 max-h-[80vh] overflow-y-auto px-1">
@@ -164,6 +170,16 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
       {/* Verification actions — shown for pending OR to allow re-decision */}
       <div className="p-3 sm:p-4 bg-white border rounded-lg">
         <h5 className="font-semibold mb-3 text-sm sm:text-base">Verification Action</h5>
+        {rejectedItemCount > 0 && (
+          <p className="mb-3 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">
+            {rejectedItemCount} document(s) or image(s) are rejected. Resolve them before approving this shop.
+          </p>
+        )}
+        {pendingItemCount > 0 && rejectedItemCount === 0 && (
+          <p className="mb-3 rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+            {pendingItemCount} item(s) are pending. Approving now will set the shop to Partially Approved; pending items remain hidden from customers.
+          </p>
+        )}
         <div className="mb-4">
           <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-2">
             Comments {verificationStatus !== 'approved' && <span className="text-gray-400 text-xs">(required for rejection)</span>}
@@ -179,7 +195,7 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
         <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
           <button
             onClick={() => handleVerification('approved')}
-            disabled={isSubmitting}
+            disabled={isSubmitting || rejectedItemCount > 0}
             className="w-full sm:flex-1 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition font-medium text-sm"
           >
             {isSubmitting ? 'Processing...' : '✓ Approve Vendor'}
@@ -190,21 +206,6 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
             className="w-full sm:flex-1 px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition font-medium text-sm"
           >
             {isSubmitting ? 'Processing...' : '✗ Reject Vendor'}
-          </button>
-        </div>
-        <div className="mt-4 border-t pt-4 flex flex-col sm:flex-row sm:items-center gap-2">
-          <label htmlFor="vendor-status-override" className="text-sm font-medium text-gray-700">Set overall status</label>
-          <select id="vendor-status-override" value={overrideStatus}
-            onChange={(event) => setOverrideStatus(event.target.value)}
-            className="px-3 py-2 border rounded-lg text-sm" disabled={isSubmitting}>
-            <option value="pending">Pending</option>
-            <option value="partially_approved">Partially Approved</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </select>
-          <button onClick={() => handleVerification(overrideStatus)} disabled={isSubmitting || (overrideStatus === 'rejected' && !comments.trim())}
-            className="px-4 py-2 bg-blue-700 text-white rounded-lg hover:bg-blue-800 text-sm disabled:opacity-50">
-            Save status
           </button>
         </div>
       </div>
@@ -260,7 +261,7 @@ const fetchVendors = useCallback(async () => {
         (v.name || '').toLowerCase().includes(q) ||
         (v.phone_number || '').includes(q);
       // API returns verification_status field
-      const matchesStatus = !statusFilter || v.verification_status === statusFilter;
+      const matchesStatus = !statusFilter || (v.verification_status || 'pending') === statusFilter;
       const matchesCity = !cityFilter ||
         (v.shop_city || '').toLowerCase().includes(cityFilter.toLowerCase()) ||
         (v.user_city || '').toLowerCase().includes(cityFilter.toLowerCase());
@@ -329,7 +330,7 @@ const fetchVendors = useCallback(async () => {
     }
   ];
 
-  const pendingCount  = allVendors.filter(v => v.verification_status === 'pending').length;
+  const pendingCount  = allVendors.filter(v => (v.verification_status || 'pending') === 'pending').length;
   const partiallyApprovedCount = allVendors.filter(v => v.verification_status === 'partially_approved').length;
   const approvedCount = allVendors.filter(v => v.verification_status === 'approved').length;
   const rejectedCount = allVendors.filter(v => v.verification_status === 'rejected').length;
