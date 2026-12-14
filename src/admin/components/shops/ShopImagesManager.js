@@ -5,6 +5,16 @@ import {
 } from 'lucide-react';
 import apiService from '../../services/api.service';
 
+const resolveDocumentUrl = (url) => {
+  if (!url) return undefined;
+  try {
+    const resolved = new URL(url, apiService.baseURL);
+    return ['http:', 'https:'].includes(resolved.protocol) ? resolved.href : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 const ShopDocumentsModal = ({
                               isOpen,
                               onClose,
@@ -70,7 +80,7 @@ const ShopDocumentsModal = ({
 
   const handlePreview = (doc) => {
     setSelectedDocument(doc);
-    setPreviewUrl(doc.document_url);
+    setPreviewUrl(resolveDocumentUrl(doc.document_url));
   };
 
   const handleDocumentAction = async (docId, action) => {
@@ -194,7 +204,7 @@ const ShopDocumentsModal = ({
                       <div className="aspect-video bg-gray-100 rounded-lg mb-3 flex items-center justify-center overflow-hidden">
                         {doc.document_type?.toLowerCase().includes('image') ? (
                             <img
-                                src={`http://72.61.171.34:3000${doc.document_url}`}
+                                src={resolveDocumentUrl(doc.document_url)}
                                 alt={doc.document_type}
                                 className="w-full h-full object-cover"
                             />
@@ -229,7 +239,7 @@ const ShopDocumentsModal = ({
                             View
                           </button>
                           <a
-                              href={doc.document_url}
+                              href={resolveDocumentUrl(doc.document_url)}
                               download
                               target="_blank"
                               rel="noopener noreferrer"
