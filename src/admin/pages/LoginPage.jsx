@@ -56,7 +56,7 @@ const LoginPage = () => {
               <Lock className="w-8 h-8 text-white" />
             </div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
-              Saloon Booking System
+              BookUrGlo
             </h1>
             <p className="text-gray-600">
               Sign in to access the admin dashboard
@@ -156,19 +156,12 @@ const LoginPage = () => {
             </button>
           </form>
 
-          {/* Demo Credentials */}
-          <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-            <p className="text-xs font-medium text-gray-700 mb-2">Demo Credentials:</p>
-            <div className="space-y-1 text-xs text-gray-600">
-              <p><strong>SUPERADMIN:</strong> 9999999999 / admin123</p>
-              <p><strong>ADMIN:</strong> 9999888877 / admin123</p>
-            </div>
-          </div>
+
         </div>
 
         {/* Footer */}
         <p className="text-center text-white text-sm mt-6">
-          © 2024 Booking Management System. All rights reserved.
+          © BookUrGlo. All rights reserved.
         </p>
       </div>
     </div>
