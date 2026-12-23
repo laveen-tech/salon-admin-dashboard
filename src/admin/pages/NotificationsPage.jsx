@@ -22,13 +22,21 @@ const NotificationsPage = ({ token }) => {
   const handleSend = async () => {
     if (!notification.title.trim()) return alert('Please enter a title.');
     if (!notification.message.trim()) return alert('Please enter a message.');
+    const isSpecific = ['specific_user', 'specific_vendor'].includes(notification.recipient_type);
+    if (isSpecific && (!Number.isInteger(Number(notification.recipient_id)) || Number(notification.recipient_id) <= 0)) {
+      return alert('Please enter a valid recipient ID.');
+    }
+    if (!isSpecific && !window.confirm('Send this notification to all selected recipients?')) return;
     try {
       setSending(true);
-      await apiService.post('/admin/send-notification', notification);
-      alert('Notification sent successfully!');
+      const response = await apiService.post('/admin/send-notification', notification);
+      const result = response.data;
+      alert(result?.pushes_sent != null
+        ? `Created ${result.recipients_count} notifications. Push sent: ${result.pushes_sent}; failed: ${result.pushes_failed}.`
+        : response.message || 'Notification created successfully.');
       setNotification({ title: '', message: '', recipient_type: 'all_users', recipient_id: '' });
     } catch (err) {
-      alert('Failed to send notification');
+      alert(err.message || 'Failed to send notification');
     } finally {
       setSending(false);
     }
@@ -100,7 +108,7 @@ const NotificationsPage = ({ token }) => {
               onChange={(e) => setNotification({ ...notification, recipient_type: e.target.value })}
               className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="all_users">All Users</option>
+              <option value="all_users">All Customers</option>
               <option value="all_vendors">All Vendors</option>
               <option value="specific_user">Specific User</option>
               <option value="specific_vendor">Specific Vendor</option>

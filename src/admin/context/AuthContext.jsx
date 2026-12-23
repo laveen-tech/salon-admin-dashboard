@@ -18,6 +18,10 @@ export const AuthProvider = ({ children }) => {
 
         if (storedToken && storedUser) {
           const parsedUser = JSON.parse(storedUser);
+          if (!['ADMIN', 'SUPERADMIN'].includes(parsedUser.user_type)) {
+            apiService.removeAuthToken();
+            return;
+          }
           setToken(storedToken);
           setUser(parsedUser);
           setIsAuthenticated(true);
@@ -46,12 +50,13 @@ export const AuthProvider = ({ children }) => {
         password,
       });
 
-      console.log('Login response:', response);
-
       if (response.success) {
         // FIXED: Handle the actual API response structure
         // API returns: { success, message, data: { user_id, user_type, profile, token } }
         const { user_id, user_type, profile, token: authToken } = response.data;
+        if (!['ADMIN', 'SUPERADMIN'].includes(user_type) || !authToken) {
+          throw new Error('This account does not have admin access.');
+        }
         
         // Create user object
         const userData = {

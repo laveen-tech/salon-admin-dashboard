@@ -241,9 +241,7 @@ const VendorsPage = () => {
 const fetchVendors = useCallback(async () => {
   setLoading(true);
   try {
-    const response = await apiService.get('/admin/vendors', { limit: 500, page: 1 });
-    // ✅ No status filter here — client-side useMemo handles filtering
-    setAllVendors(response.data?.vendors || []);
+    setAllVendors(await apiService.getAllPages('/admin/vendors', 'vendors'));
   } catch (err) {
     setAllVendors([]);
   } finally {

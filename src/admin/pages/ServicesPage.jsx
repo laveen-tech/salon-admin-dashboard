@@ -560,6 +560,7 @@ const ServicesPage = () => {
     limit: 10
   });
   const [pagination, setPagination] = useState({});
+  const [summary, setSummary] = useState(null);
   const [selectedService, setSelectedService] = useState(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
@@ -590,6 +591,7 @@ const ServicesPage = () => {
       });
       
       setServices(response.data?.services || response.services || []);
+      setSummary(response.data?.summary || null);
       setPagination(response.data?.pagination || response.pagination || {
         page: filters.page,
         limit: filters.limit,
@@ -773,8 +775,8 @@ const ServicesPage = () => {
     }
   ];
 
-  const availableCount = services.filter(s => s.is_available).length;
-  const unavailableCount = services.filter(s => !s.is_available).length;
+  const availableCount = summary?.available ?? services.filter(s => s.is_available).length;
+  const unavailableCount = summary?.unavailable ?? services.filter(s => !s.is_available).length;
 
   return (
     <div className="p-6 space-y-6">
@@ -801,11 +803,11 @@ const ServicesPage = () => {
           <p className="text-2xl font-bold text-gray-900">{pagination.total || 0}</p>
         </div>
         <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-green-500">
-          <p className="text-sm text-gray-600">Available</p>
+          <p className="text-sm text-gray-600">{summary ? 'Available' : 'Available (this page)'}</p>
           <p className="text-2xl font-bold text-green-600">{availableCount}</p>
         </div>
         <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-red-500">
-          <p className="text-sm text-gray-600">Unavailable</p>
+          <p className="text-sm text-gray-600">{summary ? 'Unavailable' : 'Unavailable (this page)'}</p>
           <p className="text-2xl font-bold text-red-600">{unavailableCount}</p>
         </div>
       </div>

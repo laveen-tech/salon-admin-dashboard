@@ -7,6 +7,7 @@ import { formatISTDate } from '../services/istDateTime';
 const PendingApprovalsPage = () => {
   const [pendingVendors, setPendingVendors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [selectedVendor, setSelectedVendor] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [actionType, setActionType] = useState(null);
@@ -20,18 +21,12 @@ const PendingApprovalsPage = () => {
 const fetchPendingVendors = async () => {
   try {
     setLoading(true);
-    const response = await apiService.get('/admin/vendors', {
-      params: {
-        page: 1,
-        limit: 100,
-        status: 'rejected',
-        city: '',
-        search: ''
-      }
-    });
-    setPendingVendors(response.data.vendors || []);
+    setError('');
+    const vendors = await apiService.getAllPages('/admin/vendors', 'vendors', { status: 'pending' });
+    setPendingVendors(vendors);
   } catch (err) {
     console.error('❌ Failed to fetch pending vendors:', err);
+    setError(err.message || 'Unable to load pending approvals.');
   } finally {
     setLoading(false);
   }
@@ -50,7 +45,7 @@ const fetchPendingVendors = async () => {
         admin_comments: comments
       });
 
-      if (response.data.success) {
+      if (response.success) {
         await fetchPendingVendors();
         
         setModalOpen(false);
@@ -58,9 +53,10 @@ const fetchPendingVendors = async () => {
         setSelectedVendor(null);
         setActionType(null);
         
-        alert(`Vendor ${actionType === 'approve' ? 'approved' : 'rejected'} successfully!`);
+        const savedStatus = response.data?.verification_status || (actionType === 'approve' ? 'approved' : 'rejected');
+        alert(`Vendor ${savedStatus.replace(/_/g, ' ')} successfully!`);
       } else {
-        throw new Error(response.data.message || 'Action failed');
+        throw new Error(response.message || 'Action failed');
       }
     } catch (err) {
       console.error('❌ Verification error:', err);
@@ -85,6 +81,13 @@ const fetchPendingVendors = async () => {
         </div>
       </div>
     );
+  }
+
+  if (error) {
+    return <div className="p-6 text-red-700" role="alert">
+      {error}
+      <button className="ml-3 underline" onClick={fetchPendingVendors}>Retry</button>
+    </div>;
   }
 
   return (

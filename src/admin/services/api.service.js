@@ -3,6 +3,8 @@
  * Handles all HTTP requests with authentication and error handling
  */
 
+import { compressShopPhoto, validateShopPhotoCount } from './shopPhoto';
+
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'https://saloon-booking-management.onrender.com/api';
 
 class ApiService {
@@ -69,7 +71,7 @@ class ApiService {
       console.log('✅ API Response:', response.status);
 
       // Handle 401 Unauthorized
-      if (response.status === 401) {
+      if (response.status === 401 && endpoint !== '/auth/login') {
         console.error('❌ Unauthorized! Token expired or invalid');
         this.removeAuthToken();
         window.location.href = '/login';
@@ -118,6 +120,21 @@ class ApiService {
     const queryString = new URLSearchParams(params).toString();
     const url = queryString ? `${endpoint}?${queryString}` : endpoint;
     return this.request(url, { method: 'GET' });
+  }
+
+  async getAllPages(endpoint, key, filters = {}) {
+    const records = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const response = await this.get(endpoint, { ...filters, page, limit: 500 });
+      const data = response.data;
+      if (!Array.isArray(data?.[key])) throw new Error('Invalid list response.');
+      records.push(...data[key]);
+      totalPages = Number(data.pagination?.totalPages || 1);
+      page++;
+    } while (page <= totalPages);
+    return records;
   }
 
   async post(endpoint, data = {}) {
@@ -271,8 +288,11 @@ class ApiService {
   // ============================================
 
   async uploadShopProfileImage(userId, imageFile) {
+    const response = await this.getVendorDocuments(userId);
+    if (!Array.isArray(response.data)) throw new Error('Could not verify existing shop photos.');
+    validateShopPhotoCount(response.data, 1, true);
     const formData = new FormData();
-    formData.append('image', imageFile);
+    formData.append('image', await compressShopPhoto(imageFile));
     formData.append('type', 'profile');
     return this.request(`/admin/vendors/${userId}/shop/profile-image`, {
       method: 'PUT',
@@ -281,10 +301,13 @@ class ApiService {
   }
 
   async uploadShopGalleryImages(userId, imageFiles) {
+    const response = await this.getVendorDocuments(userId);
+    if (!Array.isArray(response.data)) throw new Error('Could not verify existing shop photos.');
+    validateShopPhotoCount(response.data, imageFiles.length);
     const formData = new FormData();
-    imageFiles.forEach(file => {
-      formData.append('images', file);
-    });
+    for (const file of imageFiles) {
+      formData.append('images', await compressShopPhoto(file));
+    }
     return this.request(`/admin/vendors/${userId}/shop/gallery-images`, {
       method: 'POST',
       body: formData,

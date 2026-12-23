@@ -26,6 +26,7 @@ const StatusBadge = ({ status }) => {
     completed: { color: 'green', label: 'Completed', icon: CheckCircle },
     cancelled: { color: 'red', label: 'Cancelled', icon: XCircle },
     pending: { color: 'yellow', label: 'Pending', icon: Clock },
+    rejected: { color: 'red', label: 'Rejected', icon: XCircle },
     no_show: { color: 'gray', label: 'No Show', icon: AlertCircle }
   };
 
@@ -81,28 +82,8 @@ const CreateBookingForm = ({ onSubmit, onCancel, isSubmitting }) => {
     const loadCustomers = async () => {
       setLoading(prev => ({ ...prev, customers: true }));
       try {
-        const response = await apiService.getAllUsers({ limit: 1000 });
-        console.log('👥 Customers API response:', response);
-        
-        // Handle multiple possible response structures
-        let users = [];
-        if (response.data?.users) {
-          users = response.data.users;
-        } else if (response.users) {
-          users = response.users;
-        } else if (response.data && Array.isArray(response.data)) {
-          users = response.data;
-        } else if (Array.isArray(response)) {
-          users = response;
-        }
-        
-        console.log('👥 Parsed users:', users);
-        
-        // Filter for customers only
-        const customerList = users.filter(u => u.user_type === 'customer' || u.user_type === 'CUSTOMER');
-        console.log('👥 Filtered customers:', customerList);
-        
-        setCustomers(customerList);
+        const customers = await apiService.getAllPages('/admin/users', 'users', { user_type: 'CUSTOMER', status: 'active' });
+        setCustomers(customers.filter(u => u.user_type === 'CUSTOMER' && u.status === 'active'));
       } catch (error) {
         console.error('❌ Failed to load customers:', error);
         setCustomers([]);
@@ -118,30 +99,8 @@ const CreateBookingForm = ({ onSubmit, onCancel, isSubmitting }) => {
     const loadVendors = async () => {
       setLoading(prev => ({ ...prev, vendors: true }));
       try {
-        const response = await apiService.getAllVendors({ limit: 1000 });
-        console.log('🏪 Vendors API response:', response);
-        
-        // Handle multiple possible response structures
-        let vendorsList = [];
-        if (response.data?.vendors) {
-          vendorsList = response.data.vendors;
-        } else if (response.vendors) {
-          vendorsList = response.vendors;
-        } else if (response.data && Array.isArray(response.data)) {
-          vendorsList = response.data;
-        } else if (Array.isArray(response)) {
-          vendorsList = response;
-        }
-        
-        console.log('🏪 Parsed vendors:', vendorsList);
-        
-        // Filter for approved vendors only
-        const approvedVendors = vendorsList.filter(v => 
-          v.verification_status === 'approved' || v.verification_status === 'APPROVED'
-        );
-        console.log('🏪 Approved vendors:', approvedVendors);
-        
-        setVendors(approvedVendors);
+        const vendors = await apiService.getAllPages('/admin/vendors', 'vendors');
+        setVendors(vendors.filter(v => v.user_status === 'active' && ['approved', 'partially_approved'].includes(v.verification_status)));
       } catch (error) {
         console.error('❌ Failed to load vendors:', error);
         setVendors([]);
@@ -163,7 +122,6 @@ const CreateBookingForm = ({ onSubmit, onCancel, isSubmitting }) => {
       setLoading(prev => ({ ...prev, services: true }));
       try {
         const response = await apiService.getVendorServicesForBooking(formData.vendor_id);
-        console.log('🔧 Services API response:', response);
         
         // Handle multiple possible response structures
         let servicesList = [];
@@ -177,14 +135,12 @@ const CreateBookingForm = ({ onSubmit, onCancel, isSubmitting }) => {
           servicesList = response;
         }
         
-        console.log('🔧 Parsed services:', servicesList);
         
         // Filter for available services only
         const availableList = servicesList.filter(s => 
           s.is_available !== false && 
           (s.status === 'active' || s.status === 'ACTIVE' || !s.status)
         );
-        console.log('🔧 Available services:', availableList);
         
         setAvailableServices(availableList);
       } catch (error) {
@@ -781,6 +737,7 @@ const BookingsPage = () => {
     limit: 10
   });
   const [pagination, setPagination] = useState({});
+  const [summary, setSummary] = useState(null);
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -805,6 +762,7 @@ const BookingsPage = () => {
       });
       
       setBookings(response.data?.bookings || response.bookings || []);
+      setSummary(response.data?.summary || null);
       setPagination(response.data?.pagination || response.pagination || {
         page: filters.page,
         limit: filters.limit,
@@ -857,7 +815,7 @@ const BookingsPage = () => {
       fetchBookings();
     } catch (error) {
       console.error('❌ Failed to update status:', error);
-      alert('Failed to update status');
+      alert(error.message || 'Failed to update status');
     }
   };
 
@@ -881,7 +839,7 @@ const BookingsPage = () => {
       fetchBookings();
     } catch (error) {
       console.error('❌ Failed to cancel booking:', error);
-      alert('Failed to cancel booking');
+      alert(error.message || 'Failed to cancel booking');
     } finally {
       setIsSubmitting(false);
     }
@@ -954,9 +912,9 @@ const BookingsPage = () => {
   ];
 
   const totalBookings = pagination.total || 0;
-  const confirmedCount = bookings.filter(b => b.booking_status === 'confirmed').length;
-  const completedCount = bookings.filter(b => b.booking_status === 'completed').length;
-  const cancelledCount = bookings.filter(b => b.booking_status === 'cancelled').length;
+  const confirmedCount = summary?.confirmed ?? bookings.filter(b => b.booking_status === 'confirmed').length;
+  const completedCount = summary?.completed ?? bookings.filter(b => b.booking_status === 'completed').length;
+  const cancelledCount = summary?.cancelled ?? bookings.filter(b => b.booking_status === 'cancelled').length;
 
   return (
     <div className="p-6 space-y-6">
@@ -1003,15 +961,15 @@ const BookingsPage = () => {
           <p className="text-2xl font-bold text-gray-900">{totalBookings}</p>
         </div>
         <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-yellow-500">
-          <p className="text-sm text-gray-600">Confirmed</p>
+          <p className="text-sm text-gray-600">{summary ? 'Confirmed' : 'Confirmed (this page)'}</p>
           <p className="text-2xl font-bold text-yellow-600">{confirmedCount}</p>
         </div>
         <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-green-500">
-          <p className="text-sm text-gray-600">Completed</p>
+          <p className="text-sm text-gray-600">{summary ? 'Completed' : 'Completed (this page)'}</p>
           <p className="text-2xl font-bold text-green-600">{completedCount}</p>
         </div>
         <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-red-500">
-          <p className="text-sm text-gray-600">Cancelled</p>
+          <p className="text-sm text-gray-600">{summary ? 'Cancelled' : 'Cancelled (this page)'}</p>
           <p className="text-2xl font-bold text-red-600">{cancelledCount}</p>
         </div>
       </div>
@@ -1039,6 +997,8 @@ const BookingsPage = () => {
             onChange={(e) => setFilters({...filters, booking_status: e.target.value, page: 1})}
           >
             <option value="">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="rejected">Rejected</option>
             <option value="confirmed">Confirmed</option>
             <option value="completed">Completed</option>
             <option value="cancelled">Cancelled</option>

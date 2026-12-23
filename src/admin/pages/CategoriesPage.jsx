@@ -527,6 +527,7 @@ const CategoriesPage = () => {
     limit: 10
   });
   const [pagination, setPagination] = useState({});
+  const [summary, setSummary] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
@@ -549,6 +550,7 @@ const CategoriesPage = () => {
       });
       
       setCategories(response.data?.categories || response.categories || []);
+      setSummary(response.data?.summary || null);
       setPagination(response.data?.pagination || response.pagination || {
         page: filters.page,
         limit: filters.limit,
@@ -786,8 +788,8 @@ const CategoriesPage = () => {
     }
   ];
 
-  const activeCount = categories.filter(c => c.is_active).length;
-  const inactiveCount = categories.filter(c => !c.is_active).length;
+  const activeCount = summary?.active ?? categories.filter(c => c.is_active).length;
+  const inactiveCount = summary?.inactive ?? categories.filter(c => !c.is_active).length;
 
   return (
     <div className="p-6 space-y-6">
@@ -814,11 +816,11 @@ const CategoriesPage = () => {
           <p className="text-2xl font-bold text-gray-900">{pagination.total || 0}</p>
         </div>
         <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-green-500">
-          <p className="text-sm text-gray-600">Active</p>
+          <p className="text-sm text-gray-600">{summary ? 'Active' : 'Active (this page)'}</p>
           <p className="text-2xl font-bold text-green-600">{activeCount}</p>
         </div>
         <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-red-500">
-          <p className="text-sm text-gray-600">Inactive</p>
+          <p className="text-sm text-gray-600">{summary ? 'Inactive' : 'Inactive (this page)'}</p>
           <p className="text-2xl font-bold text-red-600">{inactiveCount}</p>
         </div>
       </div>

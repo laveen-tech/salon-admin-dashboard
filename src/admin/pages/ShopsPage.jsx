@@ -509,8 +509,7 @@ const ShopsPage = () => {
   const fetchShops = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await apiService.getAllVendors({ limit: 500, page: 1 });
-      const vendorData = response.data?.vendors || response.vendors || [];
+      const vendorData = await apiService.getAllPages('/admin/vendors', 'vendors');
    const shopsData = vendorData.map(v => ({
   shop_id:             v.shop_id,
   user_id:             v.user_id,

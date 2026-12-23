@@ -162,12 +162,7 @@ const UsersPage = () => {
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await apiService.get('/admin/users', {
-        user_type: 'CUSTOMER',
-        limit: 500,  // bring all in one shot
-        page: 1
-      });
-      setAllUsers(response.data?.users || []);
+      setAllUsers(await apiService.getAllPages('/admin/users', 'users', { user_type: 'CUSTOMER' }));
     } catch (err) {
       console.error('❌ Failed to fetch users:', err);
       setAllUsers([]);
