@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import Table from '../components/common/Table';
 import Modal from '../components/common/Modal';
+import ApprovalChecklist, { reviewRequirements } from './ApprovalChecklist';
 import apiService from '../services/api.service';
 import { formatISTDate } from '../services/istDateTime';
 
@@ -13,13 +14,14 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
   const [message, setMessage] = useState('');
   const [comments, setComments] = useState('');
 
+  const review = reviewRequirements(vendor.documents);
   const handleVerification = async (status) => {
     if (status === 'rejected' && !comments.trim()) {
       setMessage('❌ Please provide rejection comments');
       return;
     }
-    if (status === 'approved' && rejectedItemCount > 0) {
-      setMessage('Resolve all rejected documents and images before approving this shop.');
+    if (status === 'approved' && !review.canApprove) {
+      setMessage('Check the approval requirements before approving this shop.');
       return;
     }
     setIsSubmitting(true);
@@ -57,10 +59,6 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
 
   // Use verification_status field (not status)
   const verificationStatus = vendor.verification_status || 'pending';
-  const reviewItems = (vendor.documents || []).filter(item => item.status === 'active' && !item.deleted_at);
-  const pendingItemCount = reviewItems.filter(item => item.verification_status === 'pending').length;
-  const rejectedItemCount = reviewItems.filter(item => item.verification_status === 'rejected').length;
-
   return (
     <div className="space-y-4 sm:space-y-6 max-h-[80vh] overflow-y-auto px-1">
       {/* Shop Info */}
@@ -171,16 +169,7 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
       {/* Verification actions — shown for pending OR to allow re-decision */}
       <div className="p-3 sm:p-4 bg-white border rounded-lg">
         <h5 className="font-semibold mb-3 text-sm sm:text-base">Verification Action</h5>
-        {rejectedItemCount > 0 && (
-          <p className="mb-3 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">
-            {rejectedItemCount} document(s) or image(s) are rejected. Resolve them before approving this shop.
-          </p>
-        )}
-        {pendingItemCount > 0 && rejectedItemCount === 0 && (
-          <p className="mb-3 rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
-            {pendingItemCount} item(s) are pending. Approving now will set the shop to Partially Approved; pending items remain hidden from customers.
-          </p>
-        )}
+        <ApprovalChecklist review={review} />
         <div className="mb-4">
           <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-2">
             Comments {verificationStatus !== 'approved' && <span className="text-gray-400 text-xs">(required for rejection)</span>}
@@ -196,7 +185,7 @@ const VendorDetailsModal = ({ vendor, onClose, onUpdate }) => {
         <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
           <button
             onClick={() => handleVerification('approved')}
-            disabled={isSubmitting || rejectedItemCount > 0}
+            disabled={isSubmitting || !review.canApprove}
             className="w-full sm:flex-1 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition font-medium text-sm"
           >
             {isSubmitting ? 'Processing...' : '✓ Approve Vendor'}

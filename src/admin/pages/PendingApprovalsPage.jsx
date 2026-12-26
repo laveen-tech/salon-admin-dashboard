@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Clock, CheckCircle, XCircle, Store, MapPin, Phone, Mail } from 'lucide-react';
 import Modal from '../components/common/Modal';
+import ApprovalChecklist, { reviewRequirements } from './ApprovalChecklist';
 import apiService from '../services/api.service';
 import { formatISTDate } from '../services/istDateTime';
 
@@ -32,7 +33,12 @@ const fetchPendingVendors = async () => {
   }
 };
 
+  const [reviewError, setReviewError] = useState('');
+  const reviewRequest = useRef(0);
+  const review = reviewRequirements(selectedVendor?.documents);
+
   const handleAction = async () => {
+    if (actionType === 'approve' && !review.canApprove) return;
     if (actionType === 'reject' && !comments.trim()) {
       alert('Please provide rejection comments');
       return;
@@ -66,10 +72,27 @@ const fetchPendingVendors = async () => {
     }
   };
 
-  const openModal = (vendor, type) => {
+  const openModal = async (vendor, type) => {
+    const request = ++reviewRequest.current;
+    setReviewError('');
     setSelectedVendor(vendor);
     setActionType(type);
     setModalOpen(true);
+    if (type !== 'approve') {
+      setIsSubmitting(false);
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const response = await apiService.get(`/admin/vendors/${vendor.user_id}`);
+      if (request !== reviewRequest.current) return;
+      if (!Array.isArray(response.data?.documents)) throw new Error('Unable to load review items.');
+      setSelectedVendor(response.data);
+    } catch (err) {
+      if (request === reviewRequest.current) setReviewError(err.message || 'Unable to load review items.');
+    } finally {
+      if (request === reviewRequest.current) setIsSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -201,6 +224,11 @@ const fetchPendingVendors = async () => {
               <p className="text-sm text-gray-600">Owner: {selectedVendor.name}</p>
             </div>
 
+            {actionType === 'approve' && (
+              reviewError ? <p role="alert" className="text-red-800">{reviewError}</p>
+                : isSubmitting ? <p>Checking review items…</p>
+                  : <ApprovalChecklist review={review} />
+            )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 {actionType === 'approve' ? 'Comments (Optional)' : 'Rejection Reason (Required)'}
@@ -232,7 +260,7 @@ const fetchPendingVendors = async () => {
               </button>
               <button
                 onClick={handleAction}
-                disabled={isSubmitting || (actionType === 'reject' && !comments.trim())}
+                disabled={isSubmitting || (actionType === 'approve' ? !review.canApprove || !!reviewError : !comments.trim())}
                 className={`px-6 py-2 text-white rounded-lg transition font-medium disabled:opacity-50 ${
                   actionType === 'approve' 
                     ? 'bg-green-600 hover:bg-green-700' 
